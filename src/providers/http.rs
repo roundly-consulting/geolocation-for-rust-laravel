@@ -51,6 +51,11 @@ impl Reply {
         (200..300).contains(&self.status)
     }
 
+    /// A `3xx` status (a request that follows no redirects).
+    pub fn redirect(&self) -> bool {
+        (300..400).contains(&self.status)
+    }
+
     /// A `4xx` or `5xx` status.
     pub fn failed(&self) -> bool {
         self.status >= 400

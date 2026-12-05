@@ -196,7 +196,9 @@ async fn route_matrix(
     let reply = settings
         .transport(context)
         .send(|| {
+            // Never redirected: the client would forward the custom key header to another host.
             let request = client::post(url.clone())
+                .configure_transport(|transport| transport.redirect(client::reqwest::redirect::Policy::none()))
                 .accept_json()
                 .header("X-Goog-FieldMask", ROUTE_MATRIX_FIELDS);
             let request = match &settings.key {
@@ -206,7 +208,7 @@ async fn route_matrix(
             request.body(body.clone(), "application/json")
         })
         .await?;
-    if reply.failed() || error_object(&reply).is_some() {
+    if reply.failed() || reply.redirect() || error_object(&reply).is_some() {
         return Err(rejected(settings, context, &reply));
     }
     let elements: Vec<&Value> = match &reply.json {

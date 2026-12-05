@@ -25,3 +25,11 @@ All notable changes to `geolocation-for-rust-laravel` are documented in this fil
 - Rate limits per provider through `http-client-rate-limits-for-rust-laravel`, retries, a timeout
   covering the whole response and a 4 MiB body cap; secrets are redacted from every error.
 - `GeolocationFake` with the PHP twin's assertions.
+
+### Fixed
+
+- The Routes API request followed redirects, forwarding the `X-Goog-Api-Key` header to another
+  host; redirects are now refused and a `3xx` reads as a rejected request.
+- Unpacking a MaxMind download is capped at 1 GiB + 16 MiB of output (a gzip bomb filled the disk).
+- A corrupt `.mmdb` map with tens of thousands of keys decoded in quadratic time.
+- Concurrent cold lookups each read the whole `.mmdb`; the file is now opened once per version.
