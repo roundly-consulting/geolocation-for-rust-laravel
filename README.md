@@ -30,8 +30,15 @@ geometry: distances, bearings, bounding boxes, polygons and a radius filter for 
 Requires Rust 1.99 and Laravel Rust 0.2.
 
 ```bash
-cargo add geolocation-for-rust-laravel http-client-rate-limits-for-rust-laravel
+cargo add geolocation-for-rust-laravel
+cargo add http-client-rate-limits-for-rust-laravel   # its provider paces the HTTP providers
+cargo add package-toolkit-for-rust-laravel   # only for async_trait on your own provider
+cargo add enums-for-rust-laravel   # only for the Helpers trait (label())
 ```
+
+The crate's `sqlite`, `postgres` and `mysql` features are for its standalone builds, tests and
+docs.rs only: your app's own `laravel-rust` driver feature (`database-postgres`, `database-mysql` or
+`database-sqlite`) completes the build.
 
 ## Usage
 
