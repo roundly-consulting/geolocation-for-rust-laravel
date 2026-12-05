@@ -2,6 +2,8 @@
 //! bound on nesting and on the values one decode may produce, so a corrupt file can't recurse
 //! or allocate without end.
 
+use std::collections::HashMap;
+
 use crate::GeolocationError;
 use crate::php;
 
@@ -115,6 +117,8 @@ impl<'a> Decoder<'a> {
 
     fn decode_map(&mut self, size: usize, mut offset: usize, depth: usize) -> Result<(Value, usize), GeolocationError> {
         let mut map: Vec<(String, Value)> = Vec::new();
+        // Each key's position, so a corrupt map of ~50,000 keys stays linear.
+        let mut positions: HashMap<String, usize> = HashMap::new();
         for _ in 0..size {
             let (key, next) = self.decode_at(offset, depth + 1)?;
             let (value, next) = self.decode_at(next, depth + 1)?;
@@ -123,9 +127,11 @@ impl<'a> Decoder<'a> {
                 .to_php_string()
                 .ok_or_else(|| GeolocationError::corrupt("a map key is not a string"))?;
             // A repeated key keeps its first position and takes the later value, as a PHP array.
-            match map.iter_mut().find(|(existing, _)| *existing == key) {
-                Some(entry) => entry.1 = value,
-                None => map.push((key, value)),
+            if let Some(entry) = positions.get(&key).and_then(|position| map.get_mut(*position)) {
+                entry.1 = value;
+            } else {
+                positions.insert(key.clone(), map.len());
+                map.push((key, value));
             }
         }
         Ok((Value::Map(map), offset))
@@ -258,5 +264,56 @@ impl Value {
             Self::Boolean(flag) => if *flag { "1" } else { "" }.to_owned(),
             Self::Map(_) | Self::Array(_) => return None,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::{Duration, Instant};
+
+    use super::*;
+
+    /// A map of `keys` (each `"k" + 5 digits`, then `true`), its size in the extended form.
+    fn map(keys: impl ExactSizeIterator<Item = String>) -> Vec<u8> {
+        let size = keys.len() - 285;
+        let mut buffer = vec![
+            0xFE,
+            u8::try_from(size >> 8).unwrap(),
+            u8::try_from(size & 0xFF).unwrap(),
+        ];
+        for key in keys {
+            buffer.push(0x40 | u8::try_from(key.len()).unwrap());
+            buffer.extend(key.as_bytes());
+            buffer.extend([0x01, 0x07]);
+        }
+        buffer
+    }
+
+    /// A corrupt file's map of ~50,000 keys decodes in linear time: duplicate keys are found
+    /// through an index, not a scan per key.
+    #[test]
+    fn a_large_map_decodes_in_linear_time() {
+        let buffer = map((0..49_000).map(|index| format!("k{index:05}")));
+        let started = Instant::now();
+        let (value, _) = Decoder::new(&buffer, 0).decode(0).unwrap();
+        assert!(started.elapsed() < Duration::from_secs(2), "{:?}", started.elapsed());
+        let Value::Map(entries) = value else { panic!("a map") };
+        assert_eq!(entries.len(), 49_000);
+    }
+
+    /// A repeated key keeps its first position and takes the later value, as a PHP array.
+    #[test]
+    fn a_repeated_key_keeps_its_place_and_takes_the_later_value() {
+        let keys = (0..300).map(|index| format!("k{:05}", if index == 299 { 0 } else { index }));
+        let mut buffer = map(keys);
+        // The repeat's value is `false`.
+        let last = buffer.len() - 2;
+        buffer[last] = 0x00;
+        let (Value::Map(entries), _) = Decoder::new(&buffer, 0).decode(0).unwrap() else {
+            panic!("a map")
+        };
+        assert_eq!(entries.len(), 299);
+        assert_eq!(entries[0], ("k00000".to_owned(), Value::Boolean(false)));
+        assert_eq!(entries[1].1, Value::Boolean(true));
     }
 }
