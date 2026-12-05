@@ -1,14 +1,14 @@
 [package]
-name = "package-template-for-rust-laravel"
+name = "geolocation-for-rust-laravel"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.99"
-description = "Package Template for Laravel Rust."
+description = "Geolocation for Laravel Rust."
 license = "MIT"
 authors = ["Andrej Mihaliak <andrej@mihaliak.com>"]
-repository = "https://github.com/roundly-consulting/package-template-for-rust-laravel"
-homepage = "https://roundly-consulting.com/open-source/docs/package-template-for-rust-laravel"
-documentation = "https://docs.rs/package-template-for-rust-laravel"
+repository = "https://github.com/roundly-consulting/geolocation-for-rust-laravel"
+homepage = "https://roundly-consulting.com/open-source/docs/geolocation-for-rust-laravel"
+documentation = "https://docs.rs/geolocation-for-rust-laravel"
 readme = "README.md"
 keywords = ["laravel", "laravel-rust"]
 categories = ["web-programming"]

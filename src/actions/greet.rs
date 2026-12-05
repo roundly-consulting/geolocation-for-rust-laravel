@@ -1,16 +1,16 @@
 use package_toolkit_for_rust_laravel::translation;
 
-use crate::PackageTemplateConfig;
+use crate::GeolocationConfig;
 
 /// Greets someone in the current locale.
 #[derive(Debug, Clone)]
 pub struct Greet {
-    config: PackageTemplateConfig,
+    config: GeolocationConfig,
 }
 
 impl Greet {
     /// The action, with the package's settings.
-    pub fn new(config: PackageTemplateConfig) -> Self {
+    pub fn new(config: GeolocationConfig) -> Self {
         Self { config }
     }
 
