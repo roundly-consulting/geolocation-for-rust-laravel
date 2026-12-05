@@ -13,6 +13,12 @@ use miniz_oxide::{DataFormat, MZError, MZFlush, MZStatus};
 pub(crate) const NOT_GZIP: &str = "The downloaded archive is not valid gzip data.";
 const NOT_DECOMPRESSED: &str = "The downloaded archive could not be decompressed.";
 const NOT_TAR: &str = "The downloaded archive is not a valid tar file.";
+const TOO_LARGE: &str = "The downloaded archive unpacks to more than the largest database read.";
+
+/// The most bytes a download may unpack to: the reader's 1 GiB `.mmdb` cap plus room for the
+/// tar headers and the licence files beside it. Deflate reaches ~1000:1, so without it a broken
+/// or hostile download endpoint could fill the disk.
+pub(crate) const MAX_UNPACKED_BYTES: u64 = (1 << 30) + (16 << 20);
 
 const GZIP_MAGIC: [u8; 2] = [0x1f, 0x8b];
 const CRC32: Crc<u32> = Crc::<u32>::new(&CRC_32_ISO_HDLC);
@@ -27,21 +33,43 @@ const MAX_HEADER_BYTES: u64 = 64 * 1024;
 /// Decompresses `gzip` into `out`: every member, in order; bytes after the last member that
 /// don't start another one are ignored, as zlib's `gzread` does.
 pub(crate) fn gunzip(gzip: &[u8], out: &mut impl Write) -> Result<(), String> {
+    gunzip_at_most(gzip, out, MAX_UNPACKED_BYTES)
+}
+
+/// [`gunzip`], stopping once more than `limit` bytes (over every member) would be written.
+pub(crate) fn gunzip_at_most(gzip: &[u8], out: &mut impl Write, limit: u64) -> Result<(), String> {
     if !gzip.starts_with(&GZIP_MAGIC) {
         return Err(NOT_GZIP.to_owned());
     }
     let mut position = 0;
+    let mut budget = limit;
     while gzip.get(position..).is_some_and(|rest| rest.starts_with(&GZIP_MAGIC)) {
-        position = member(gzip, position, out).map_err(|()| NOT_DECOMPRESSED.to_owned())?;
+        position = member(gzip, position, out, &mut budget).map_err(|error| match error {
+            Inflate::TooLarge => TOO_LARGE.to_owned(),
+            Inflate::Corrupt => NOT_DECOMPRESSED.to_owned(),
+        })?;
     }
     Ok(())
 }
 
-/// One gzip member starting at `start`; the offset after it.
-fn member(gzip: &[u8], start: usize, out: &mut impl Write) -> Result<usize, ()> {
+/// Why a member could not be inflated.
+enum Inflate {
+    Corrupt,
+    TooLarge,
+}
+
+impl From<()> for Inflate {
+    fn from((): ()) -> Self {
+        Self::Corrupt
+    }
+}
+
+/// One gzip member starting at `start`; the offset after it. `budget` is what may still be
+/// written.
+fn member(gzip: &[u8], start: usize, out: &mut impl Write, budget: &mut u64) -> Result<usize, Inflate> {
     let header = gzip.get(start..start + 10).ok_or(())?;
     if header[2] != 8 {
-        return Err(());
+        return Err(Inflate::Corrupt);
     }
     let flags = header[3];
     let mut position = start + 10;
@@ -72,6 +100,8 @@ fn member(gzip: &[u8], start: usize, out: &mut impl Write) -> Result<usize, ()> 
         let result = inflate(&mut state, input, &mut buffer, MZFlush::None);
         position += result.bytes_consumed;
         let written = buffer.get(..result.bytes_written).ok_or(())?;
+        let length = u64::try_from(written.len()).map_err(|_| ())?;
+        *budget = budget.checked_sub(length).ok_or(Inflate::TooLarge)?;
         digest.update(written);
         // ISIZE is the length modulo 2^32.
         size = size.wrapping_add(u32::try_from(result.bytes_written).map_err(|_| ())?);
@@ -79,14 +109,14 @@ fn member(gzip: &[u8], start: usize, out: &mut impl Write) -> Result<usize, ()> 
         match result.status {
             Ok(MZStatus::StreamEnd) => break,
             Ok(_) | Err(MZError::Buf) if result.bytes_consumed > 0 || result.bytes_written > 0 => {}
-            _ => return Err(()),
+            _ => return Err(Inflate::Corrupt),
         }
     }
     let trailer = gzip.get(position..position + 8).ok_or(())?;
     let crc = u32::from_le_bytes([trailer[0], trailer[1], trailer[2], trailer[3]]);
     let length = u32::from_le_bytes([trailer[4], trailer[5], trailer[6], trailer[7]]);
     if crc != digest.finalize() || length != size {
-        return Err(());
+        return Err(Inflate::Corrupt);
     }
     Ok(position + 8)
 }
@@ -314,6 +344,34 @@ mod tests {
         let mut short = tar_header("a.mmdb", 4096, b'0');
         short.extend(vec![0_u8; 512]);
         assert_eq!(entries(&mut Cursor::new(short)).unwrap_err(), NOT_TAR);
+    }
+
+    fn gzip(data: &[u8]) -> Vec<u8> {
+        let mut out = vec![0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 255];
+        out.extend(miniz_oxide::deflate::compress_to_vec(data, 6));
+        out.extend(CRC32.checksum(data).to_le_bytes());
+        out.extend(u32::try_from(data.len()).unwrap().to_le_bytes());
+        out
+    }
+
+    /// A gzip bomb (deflate reaches ~1000:1) stops at the cap instead of filling the disk; the
+    /// cap counts every member together.
+    #[test]
+    fn stops_inflating_past_the_cap() {
+        let zeros = vec![0_u8; 3 << 20];
+        let bomb = gzip(&zeros);
+        assert!(bomb.len() < 64 * 1024);
+        let mut out = Vec::new();
+        assert_eq!(gunzip_at_most(&bomb, &mut out, 1 << 20).unwrap_err(), TOO_LARGE);
+        assert!(out.len() <= 1 << 20, "{}", out.len());
+        let mut twice = gzip(&zeros[..1 << 19]);
+        twice.extend(gzip(&zeros[..=(1 << 19)]));
+        let mut out = Vec::new();
+        assert_eq!(gunzip_at_most(&twice, &mut out, 1 << 20).unwrap_err(), TOO_LARGE);
+        let mut out = Vec::new();
+        gunzip_at_most(&bomb, &mut out, 3 << 20).unwrap();
+        assert_eq!(out.len(), 3 << 20);
+        const { assert!(MAX_UNPACKED_BYTES > 1 << 30) };
     }
 
     #[test]
