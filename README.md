@@ -20,38 +20,54 @@
 
 # Geolocation for Rust Laravel
 
-Geolocation for Laravel Rust.
+IP, address and reverse lookups for Laravel Rust through a fallback pipeline of providers (a local
+MaxMind database, MaxMind's web service, IP2Location, IPinfo, Google and a configured default),
+travel distances and distance matrices from Google's Routes API, a lookup cache, and spherical
+geometry: distances, bearings, bounding boxes, polygons and a radius filter for your models.
 
 ## Installation
 
 Requires Rust 1.99 and Laravel Rust 0.2.
 
 ```bash
-cargo add geolocation-for-rust-laravel
+cargo add geolocation-for-rust-laravel http-client-rate-limits-for-rust-laravel
 ```
 
 ## Usage
 
-Register the provider, then use the package through its helper:
+Register the provider next to the rate limits the HTTP providers pace their requests with, then
+locate:
 
 ```rust
-use geolocation_for_rust_laravel::{GeolocationServiceProvider, geolocation};
+use geolocation_for_rust_laravel::{Coordinates, DistanceType, GeolocationServiceProvider, geolocation};
+use http_client_rate_limits_for_rust_laravel::HttpClientRateLimitsServiceProvider;
 
 Application::configure().with_providers(|providers| {
+    providers.add(HttpClientRateLimitsServiceProvider);
     providers.add(GeolocationServiceProvider);
 });
 
-// Anywhere in a request, job or command:
-let greeting = geolocation().await?.greet("Ada").await?;   // "Hello, Ada!", or "Ahoj, Ada!" in sk
+// Anywhere in a request, job or command: the first provider that knows the IP answers.
+let api = geolocation().await?;
+if let Some(location) = api.locate_ip("8.8.8.8").await? {
+    println!("{} ({}, {})", location.human_readable, location.latitude, location.longitude);
+}
+
+// Geometry needs no provider at all.
+let bratislava = Coordinates::new(48.1486, 17.1077)?;
+let vienna = Coordinates::new(48.2082, 16.3738)?;
+let meters = bratislava.distance_to(&vienna); // ≈ 54 818
+
+// A travel distance from Google, with an API key from GOOGLE_MAPS_API_KEY.
+let drive = api.distance_between(bratislava, vienna, DistanceType::Driving).await?;
 ```
 
-Tests swap in the fake:
+Tests swap in the fake, which answers from seeded locations and records every call:
 
 ```rust
-let fake = Arc::new(GeolocationFake::default());
-app.swap_as(fake.clone() as Arc<dyn GeolocationApi>);
+let fake = GeolocationFake::install(&app);
 // … run the code under test …
-fake.assert_greeted("Ada");
+fake.assert_located("8.8.8.8");
 ```
 
 <!-- roundly-docs:start -->

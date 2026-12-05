@@ -1,62 +1,65 @@
 //! The README's usage example, run as written.
 
-use std::sync::Arc;
-
-use laravel::testing::prelude::*;
 use geolocation_for_rust_laravel::{
-    GeolocationApi, GeolocationFake, GeolocationServiceProvider, geolocation,
+    Coordinates, DistanceType, GeolocationFake, GeolocationServiceProvider, geolocation,
 };
-use package_toolkit_for_rust_laravel::locale;
+use http_client_rate_limits_for_rust_laravel::HttpClientRateLimitsServiceProvider;
+use laravel::http::client;
+use laravel::testing::prelude::*;
+use serde_json::json;
 
 fn create() -> Application {
-    testing_for_rust_laravel::app::configure(env!("CARGO_MANIFEST_DIR"), GeolocationServiceProvider).create()
-}
-
-fn create_repeating() -> Application {
-    testing_for_rust_laravel::app::configure(env!("CARGO_MANIFEST_DIR"), GeolocationServiceProvider)
-        .with_envs([("GEOLOCATION_REPEAT", "2")])
+    Application::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_providers(|providers| {
+            providers.add(HttpClientRateLimitsServiceProvider);
+            providers.add(GeolocationServiceProvider);
+        })
+        .with_envs([("GOOGLE_MAPS_API_KEY", "key")])
         .create()
 }
 
 #[laravel::test(app = create)]
 async fn the_readme_example_works(app: Application) -> laravel::Result<()> {
     let _ = &app;
-    assert_eq!(geolocation().await?.greet("Ada").await?, "Hello, Ada!");
+    let _http = client::fake()
+        .with(
+            "api.ip2location.io/*",
+            client::response().json(json!({
+                "city_name": "Mountain View", "region_name": "California", "country_code": "US",
+                "latitude": 37.38605, "longitude": -122.08385
+            })),
+        )
+        .with(
+            "routes.googleapis.com/*",
+            client::response().json(json!([{
+                "originIndex": 0, "destinationIndex": 0, "distanceMeters": 79_000, "duration": "3600s",
+                "condition": "ROUTE_EXISTS"
+            }])),
+        );
 
-    locale::set("sk");
-    assert_eq!(geolocation().await?.greet("Ada").await?, "Ahoj, Ada!");
-    Ok(())
-}
+    let api = geolocation().await?;
+    let location = api.locate_ip("8.8.8.8").await?.unwrap();
+    assert_eq!(location.human_readable, "Mountain View, California US");
+    assert_eq!((location.latitude, location.longitude), (37.38605, -122.08385));
 
-#[laravel::test(app = create_repeating)]
-async fn the_greeting_repeats_as_configured(app: Application) -> laravel::Result<()> {
-    let _ = &app;
-    assert_eq!(geolocation().await?.greet("Ada").await?, "Hello, Ada! Hello, Ada!");
+    let bratislava = Coordinates::new(48.1486, 17.1077)?;
+    let vienna = Coordinates::new(48.2082, 16.3738)?;
+    let meters = bratislava.distance_to(&vienna);
+    assert_eq!(meters.round(), 54_818.0);
+
+    let drive = api
+        .distance_between(bratislava, vienna, DistanceType::Driving)
+        .await?
+        .unwrap();
+    assert_eq!(drive.distance_in_meters, 79_000);
     Ok(())
 }
 
 #[laravel::test(app = create)]
-async fn the_fake_records_calls(app: Application) -> laravel::Result<()> {
-    let fake = Arc::new(GeolocationFake::default());
-    app.swap_as(fake.clone() as Arc<dyn GeolocationApi>);
-    fake.assert_nothing_greeted();
-
-    assert_eq!(geolocation().await?.greet("Ada").await?, "greeted Ada");
-    fake.assert_greeted("Ada");
-    assert_eq!(fake.greeted(), vec!["Ada".to_owned()]);
+async fn the_readme_fake_works(app: Application) -> laravel::Result<()> {
+    let fake = GeolocationFake::install(&app);
+    geolocation().await?.locate_ip("8.8.8.8").await?;
+    fake.assert_located("8.8.8.8");
     Ok(())
-}
-
-#[test]
-#[should_panic(expected = "wasn't greeted")]
-fn the_fake_fails_on_a_missing_call() {
-    GeolocationFake::default().assert_greeted("Ada");
-}
-
-#[test]
-#[should_panic(expected = "GEOLOCATION_REPEAT")]
-fn an_out_of_range_setting_stops_the_app() {
-    let _ = testing_for_rust_laravel::app::configure(env!("CARGO_MANIFEST_DIR"), GeolocationServiceProvider)
-        .with_envs([("GEOLOCATION_REPEAT", "9")])
-        .create();
 }

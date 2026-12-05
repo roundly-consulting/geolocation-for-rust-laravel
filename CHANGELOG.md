@@ -5,3 +5,23 @@ All notable changes to `geolocation-for-rust-laravel` are documented in this fil
 [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
+
+### Added
+
+- IP, address and reverse lookups through a provider pipeline that falls through unavailable
+  providers: a local MaxMind database (with an in-crate reader), the MaxMind web service,
+  IP2Location, IPinfo, Google and a configured default, with the PHP twin's requests and readings.
+- Per-call scopes: pin providers, override a token, timeout or provider values.
+- Custom providers through `GeolocationProvider` and `extend`.
+- Travel distances and distance matrices from Google's Routes API.
+- A lookup cache with `forget` and a generation-based `flush_cache`.
+- `LocationResolved`, `LocationResolutionFailed`, `DistanceResolved` and `DistanceResolutionFailed`
+  events.
+- Spherical geometry on `Coordinates`: distance, `near`, bearing, midpoint, bounding boxes (across
+  the antimeridian and the poles) and point-in-polygon.
+- `HasLocation` and `within_radius` for host models, `RequestLocation` for the client's location,
+  and the `ValidCoordinates` rule (en, sk).
+- `UpdateDatabase` and the `geolocation:db:update` and `geolocation:locate` commands.
+- Rate limits per provider through `http-client-rate-limits-for-rust-laravel`, retries, a timeout
+  covering the whole response and a 4 MiB body cap; secrets are redacted from every error.
+- `GeolocationFake` with the PHP twin's assertions.
