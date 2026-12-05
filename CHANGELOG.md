@@ -6,8 +6,16 @@ All notable changes to `geolocation-for-rust-laravel` are documented in this fil
 
 ## Unreleased
 
+### Changed
+
+- `geolocation()` resolves through the toolkit's `app::resolve`: outside a running application it
+  returns `NoApplication`, never a panic.
+
 ### Added
 
+- `async_trait` and the enum `Helpers` are re-exported at the crate root, so a host provider or
+  `label()` needs no other crate.
+- CI runs the doctests (`cargo test --doc`), which `llvm-cov` skips.
 - IP, address and reverse lookups through a provider pipeline that falls through unavailable
   providers: a local MaxMind database (with an in-crate reader), the MaxMind web service,
   IP2Location, IPinfo, Google and a configured default, with the PHP twin's requests and readings.

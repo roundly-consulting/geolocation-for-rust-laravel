@@ -17,6 +17,8 @@ include = ["src/**", "resources/**", "Cargo.toml", "README.md", "LICENSE.md", "C
 # The rate limits crate keeps its budgets in a store that may be a database, so a driver must be
 # enabled somewhere in the graph: the host's, or one of these.
 [features]
+## Standalone builds, tests and docs.rs only: a database driver for `laravel-rust`. The host's own
+## driver feature completes the build.
 sqlite = ["laravel-rust/database-sqlite", "package-toolkit-for-rust-laravel/sqlite", "http-client-rate-limits-for-rust-laravel/sqlite"]
 postgres = ["laravel-rust/database-postgres", "package-toolkit-for-rust-laravel/postgres", "http-client-rate-limits-for-rust-laravel/postgres"]
 mysql = ["laravel-rust/database-mysql", "package-toolkit-for-rust-laravel/mysql", "http-client-rate-limits-for-rust-laravel/mysql"]

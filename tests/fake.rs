@@ -161,3 +161,12 @@ fn the_fake_fails_with_the_php_messages() {
         "Failed asserting that the geolocation cache was flushed."
     );
 }
+
+#[tokio::test]
+async fn outside_an_application_the_api_is_an_error_not_a_panic() {
+    let error = geolocation().await.err().unwrap_or_else(|| panic!("resolved"));
+    assert!(
+        error.to_string().contains("needs a running Laravel Rust application"),
+        "{error}"
+    );
+}

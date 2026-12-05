@@ -66,6 +66,11 @@ pub use redactor::redact;
 pub use rule::ValidCoordinates;
 pub use traits::{HasLocation, RequestLocation, within_radius};
 
+// Hosts implement `GeolocationProvider` (`async_trait`) and call `GeolocationType::label()`
+// (`Helpers`) without adding the toolkit or the enums crate themselves.
+pub use enums_for_rust_laravel::Helpers;
+pub use package_toolkit_for_rust_laravel::async_trait;
+
 /// The translation namespace: `geolocation::validation.coordinates`.
 pub const NAMESPACE: &str = "geolocation";
 
@@ -73,9 +78,10 @@ pub const NAMESPACE: &str = "geolocation";
 ///
 /// # Errors
 ///
-/// Fails when the provider isn't registered.
+/// [`NoApplication`](package_toolkit_for_rust_laravel::app::NoApplication) outside a running
+/// application (never a panic), or the container's error when the provider isn't registered.
 pub async fn geolocation() -> laravel::Result<Inject<dyn GeolocationApi>> {
-    laravel::resolve::<dyn GeolocationApi>().await
+    package_toolkit_for_rust_laravel::app::resolve::<dyn GeolocationApi>().await
 }
 
 #[cfg(test)]

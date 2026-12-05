@@ -38,7 +38,7 @@ use crate::{
 /// use geolocation_for_rust_laravel::{
 ///     GeolocationError, GeolocationProvider, GeolocationQuery, GeolocationType, Location, ProviderContext,
 /// };
-/// use package_toolkit_for_rust_laravel::async_trait;
+/// use geolocation_for_rust_laravel::async_trait;
 ///
 /// struct Office;
 ///
