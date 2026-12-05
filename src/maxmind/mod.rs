@@ -6,7 +6,7 @@ mod decoder;
 use std::collections::HashMap;
 use std::net::IpAddr;
 use std::path::Path;
-use std::sync::{Arc, LazyLock, RwLock};
+use std::sync::{Arc, LazyLock, Mutex, RwLock};
 
 use serde_json::Value as Json;
 
@@ -193,6 +193,10 @@ impl Reader {
             return Err(unreadable());
         }
         let buffer = tokio::fs::read(path).await.map_err(|_| unreadable())?;
+        #[cfg(test)]
+        if let Ok(mut opened) = tests::OPENED.lock() {
+            opened.push(path.to_path_buf());
+        }
         Self::from_bytes(buffer)
     }
 
@@ -316,6 +320,9 @@ impl Reader {
 /// modification time or inode), so a `geolocation:db:update` is picked up without a restart.
 static READERS: LazyLock<RwLock<HashMap<String, CachedReader>>> = LazyLock::new(RwLock::default);
 
+/// One lock per database file, held while it is opened.
+static OPENING: LazyLock<Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>> = LazyLock::new(Mutex::default);
+
 /// A reader and the file signature it was opened at.
 type CachedReader = (String, Arc<Reader>);
 
@@ -325,10 +332,17 @@ type CachedReader = (String, Arc<Reader>);
 ///
 /// As [`Reader::open`].
 pub async fn reader(path: &str) -> Result<Arc<Reader>, GeolocationError> {
+    if let Some(reader) = cached(path, &signature(path).await) {
+        return Ok(reader);
+    }
+    // One open per file at a time: the lookups that missed the cache meanwhile wait, then
+    // take the reader the first one opened instead of each reading the whole file.
+    let opening = OPENING
+        .lock()
+        .map_or_default(|mut opening| Arc::clone(opening.entry(path.to_owned()).or_default()));
+    let _open = opening.lock().await;
     let signature = signature(path).await;
-    if let Some((cached, reader)) = READERS.read().ok().and_then(|readers| readers.get(path).cloned())
-        && cached == signature
-    {
+    if let Some(reader) = cached(path, &signature) {
         return Ok(reader);
     }
     // Opened first: a file that fails to open never has its signature recorded.
@@ -337,6 +351,16 @@ pub async fn reader(path: &str) -> Result<Arc<Reader>, GeolocationError> {
         readers.insert(path.to_owned(), (signature, Arc::clone(&reader)));
     }
     Ok(reader)
+}
+
+/// The cached reader for `path`, when it was opened at `signature`.
+fn cached(path: &str, signature: &str) -> Option<Arc<Reader>> {
+    READERS
+        .read()
+        .ok()
+        .and_then(|readers| readers.get(path).cloned())
+        .filter(|(cached, _)| cached == signature)
+        .map(|(_, reader)| reader)
 }
 
 async fn signature(path: &str) -> String {
@@ -359,4 +383,35 @@ fn inode(metadata: &std::fs::Metadata) -> u64 {
 #[cfg(not(unix))]
 fn inode(_metadata: &std::fs::Metadata) -> u64 {
     0
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+    use std::sync::Mutex;
+
+    use super::*;
+
+    /// Every file `Reader::open` read, in order.
+    pub(super) static OPENED: LazyLock<Mutex<Vec<PathBuf>>> = LazyLock::new(Mutex::default);
+
+    /// Concurrent lookups that miss the cache (a cold start, a database swap) read the file once,
+    /// not once each: a GeoIP2 City file is about 130 MB.
+    #[tokio::test]
+    async fn concurrent_cold_lookups_open_the_file_once() {
+        let path = std::env::temp_dir().join(format!("geolocation-single-flight-{}.mmdb", std::process::id()));
+        std::fs::copy(
+            concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/GeoIP2-City-Test.mmdb"),
+            &path,
+        )
+        .unwrap();
+        let name = path.to_string_lossy().into_owned();
+        let (a, b, c, d) = tokio::join!(reader(&name), reader(&name), reader(&name), reader(&name));
+        for opened in [a, b, c, d] {
+            assert!(opened.is_ok());
+        }
+        let _ = std::fs::remove_file(&path);
+        let opens = OPENED.lock().unwrap().iter().filter(|opened| **opened == path).count();
+        assert_eq!(opens, 1);
+    }
 }
