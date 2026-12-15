@@ -47,3 +47,5 @@ All notable changes to `geolocation-for-rust-laravel` are documented in this fil
   them now, as the PHP twin's fake inherits them.
 - The query in an event payload serialized with Rust field names (`ip_address`, `kind`); it now
   uses the PHP twin's (`ipAddress`, `fromLatitude`, `type`).
+- A serialized `BoundingBox` didn't deserialize: it reads its own `minLatitude`… form now, and
+  refuses out-of-range corners.

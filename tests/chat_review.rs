@@ -53,3 +53,19 @@ fn f2_event_queries_serialize_with_the_php_names() {
     let back: DistanceQuery = serde_json::from_value(value).unwrap();
     assert_eq!(back, distance);
 }
+
+#[test]
+fn f3_a_bounding_box_reads_back_what_it_writes() {
+    for (latitude, longitude) in [(48.1, 17.1), (0.0, 179.99)] {
+        let original = Coordinates::new(latitude, longitude).unwrap().bounding_box(10.0).unwrap();
+        let back: BoundingBox = serde_json::from_str(&serde_json::to_string(&original).unwrap()).unwrap();
+        assert_eq!(back, original);
+    }
+    let wrapping = Coordinates::new(0.0, 179.99).unwrap().bounding_box(10.0).unwrap();
+    assert!(wrapping.crosses_antimeridian());
+
+    let refused = serde_json::from_str::<BoundingBox>(
+        r#"{"minLatitude":-91,"minLongitude":0,"maxLatitude":1,"maxLongitude":1}"#,
+    );
+    assert!(refused.is_err());
+}

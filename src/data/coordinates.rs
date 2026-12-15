@@ -209,8 +209,9 @@ impl<'de> Deserialize<'de> for Coordinates {
     }
 }
 
-/// A latitude/longitude box: its south-west and north-east corners.
-#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+/// A latitude/longitude box: its south-west and north-east corners. Its JSON form is the PHP
+/// twin's `toArray()` (`minLatitude`, `minLongitude`, `maxLatitude`, `maxLongitude`), both ways.
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct BoundingBox {
     /// The south-west corner (minimum latitude and longitude).
     pub south_west: Coordinates,
@@ -273,6 +274,24 @@ impl Serialize for BoundingBox {
             max_longitude: self.north_east.longitude,
         }
         .serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for BoundingBox {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Wire {
+            min_latitude: f64,
+            min_longitude: f64,
+            max_latitude: f64,
+            max_longitude: f64,
+        }
+        let wire = Wire::deserialize(deserializer)?;
+        Ok(Self {
+            south_west: Coordinates::new(wire.min_latitude, wire.min_longitude).map_err(D::Error::custom)?,
+            north_east: Coordinates::new(wire.max_latitude, wire.max_longitude).map_err(D::Error::custom)?,
+        })
     }
 }
 
