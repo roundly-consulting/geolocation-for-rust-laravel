@@ -37,12 +37,14 @@ pub(crate) fn json_float(value: f64) -> String {
 /// The significant digits of a formatted float (`48.1`, `0.001`, `4.81e1`, `1e-7`), leading and
 /// trailing zeros removed, and the position of the decimal point (`0.d1d2… × 10^decpt`).
 fn decimal_digits(formatted: &str) -> (String, i32) {
-    let (mantissa, exponent) = formatted
-        .split_once(['e', 'E'])
-        .unwrap_or((formatted, "0"));
+    let (mantissa, exponent) = formatted.split_once(['e', 'E']).unwrap_or((formatted, "0"));
     let exponent: i32 = exponent.parse().unwrap_or(0);
     let (whole, fraction) = mantissa.split_once('.').unwrap_or((mantissa, ""));
-    let digits: String = whole.chars().chain(fraction.chars()).filter(char::is_ascii_digit).collect();
+    let digits: String = whole
+        .chars()
+        .chain(fraction.chars())
+        .filter(char::is_ascii_digit)
+        .collect();
     let significant = digits.trim_start_matches('0');
     let leading = i32::try_from(digits.len() - significant.len()).unwrap_or(0);
     let significant = significant.trim_end_matches('0');
