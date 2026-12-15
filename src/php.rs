@@ -452,7 +452,7 @@ mod tests {
         assert_eq!(json_float(48.0), "48");
         assert_eq!(json_float(1e-5), "1.0e-5");
         assert_eq!(json_float(-0.0), "-0");
-        assert_eq!(json_float(1_781_408_270_006_257.25), "1781408270006257.2");
+        assert_eq!(json_float(1_781_408_270_006_257.0 + 0.25), "1781408270006257.2");
         assert_eq!(json_float(0.001), "0.001");
         assert_eq!(json_float(1e-7), "1.0e-7");
         assert_eq!(json_float(48.1486), "48.1486");

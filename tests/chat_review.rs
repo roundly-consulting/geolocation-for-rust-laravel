@@ -77,7 +77,7 @@ fn f3_a_bounding_box_reads_back_what_it_writes() {
 
 #[test]
 fn f4_json_floats_break_ties_like_php() {
-    let location = Location::new("", "", "", "", 1_781_408_270_006_257.25, 0.0, GeolocationType::Ip);
+    let location = Location::new("", "", "", "", 1_781_408_270_006_257.0 + 0.25, 0.0, GeolocationType::Ip);
     assert!(
         location.to_json().contains(r#""latitude":1781408270006257.2,"#),
         "{}",
