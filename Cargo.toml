@@ -37,6 +37,7 @@ hex = "0.4"
 http = "1"
 miniz_oxide = "0.9"
 regex = "1"
+ryu = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value", "preserve_order"] }
 sha1 = "0.11"

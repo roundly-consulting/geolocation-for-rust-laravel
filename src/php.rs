@@ -25,22 +25,32 @@ pub(crate) fn float_to_string(value: f64) -> String {
 
 /// A finite float as `json_encode` writes it (`serialize_precision = -1`): the shortest digits
 /// that read back the same, `e` notation outside `1e-4 ..= 1e17`, no `.0` on a whole number.
+///
+/// The shortest digits come from ryu, which breaks a tie between two equally short forms as
+/// PHP's `zend_dtoa` does (`1781408270006257.25` → `…257.2`); Rust's `{:e}` rounds it up.
 pub(crate) fn json_float(value: f64) -> String {
-    let (digits, decpt) = decimal_digits(&format!("{:e}", value.abs()));
+    let mut buffer = ryu::Buffer::new();
+    let (digits, decpt) = decimal_digits(buffer.format_finite(value.abs()));
     gcvt(value.is_sign_negative(), &digits, decpt, 17, 'e')
 }
 
-/// The significant digits of a `{:e}`-formatted float, trailing zeros removed, and the position
-/// of the decimal point (`0.d1d2… × 10^decpt`).
+/// The significant digits of a formatted float (`48.1`, `0.001`, `4.81e1`, `1e-7`), leading and
+/// trailing zeros removed, and the position of the decimal point (`0.d1d2… × 10^decpt`).
 fn decimal_digits(formatted: &str) -> (String, i32) {
-    let (mantissa, exponent) = formatted.split_once('e').unwrap_or((formatted, "0"));
+    let (mantissa, exponent) = formatted
+        .split_once(['e', 'E'])
+        .unwrap_or((formatted, "0"));
     let exponent: i32 = exponent.parse().unwrap_or(0);
-    let digits: String = mantissa.chars().filter(char::is_ascii_digit).collect();
-    let digits = digits.trim_end_matches('0');
-    if digits.is_empty() {
+    let (whole, fraction) = mantissa.split_once('.').unwrap_or((mantissa, ""));
+    let digits: String = whole.chars().chain(fraction.chars()).filter(char::is_ascii_digit).collect();
+    let significant = digits.trim_start_matches('0');
+    let leading = i32::try_from(digits.len() - significant.len()).unwrap_or(0);
+    let significant = significant.trim_end_matches('0');
+    if significant.is_empty() {
         return ("0".to_owned(), 1);
     }
-    (digits.to_owned(), exponent + 1)
+    let whole = i32::try_from(whole.len()).unwrap_or(0);
+    (significant.to_owned(), whole + exponent - leading)
 }
 
 /// `php_gcvt`: the digits in fixed notation, or exponential when the point is too far out.
@@ -440,6 +450,12 @@ mod tests {
         assert_eq!(json_float(48.0), "48");
         assert_eq!(json_float(1e-5), "1.0e-5");
         assert_eq!(json_float(-0.0), "-0");
+        assert_eq!(json_float(1_781_408_270_006_257.25), "1781408270006257.2");
+        assert_eq!(json_float(0.001), "0.001");
+        assert_eq!(json_float(1e-7), "1.0e-7");
+        assert_eq!(json_float(48.1486), "48.1486");
+        assert_eq!(json_float(1e17), "1.0e+17");
+        assert_eq!(json_float(123_456.0), "123456");
         assert_eq!(decimal(-1e-13), "0");
         assert_eq!(round(2.5), 3.0);
         assert_eq!(round(-2.5), -3.0);

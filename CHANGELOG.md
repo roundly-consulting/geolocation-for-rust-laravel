@@ -49,3 +49,5 @@ All notable changes to `geolocation-for-rust-laravel` are documented in this fil
   uses the PHP twin's (`ipAddress`, `fromLatitude`, `type`).
 - A serialized `BoundingBox` didn't deserialize: it reads its own `minLatitude`… form now, and
   refuses out-of-range corners.
+- A JSON float with two equally short 17-digit forms (`1781408270006257.25`) rounded up; it takes
+  ryu's digits now, as PHP's `json_encode` writes them.
