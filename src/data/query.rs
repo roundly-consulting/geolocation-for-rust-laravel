@@ -9,6 +9,7 @@ use crate::{Coordinates, DistanceType, GeolocationError};
 /// A location lookup: an IP address, a pair of coordinates (reverse geocoding) or an address.
 /// Each provider answers the parts it understands.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct GeolocationQuery {
     /// The IP address to locate.
     pub ip_address: Option<String>,
@@ -72,6 +73,7 @@ impl GeolocationQuery {
 
 /// A travel distance between two points.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct DistanceQuery {
     /// The start's latitude.
     pub from_latitude: f64,
@@ -82,6 +84,7 @@ pub struct DistanceQuery {
     /// The end's longitude.
     pub to_longitude: f64,
     /// How the route is travelled.
+    #[serde(rename = "type")]
     pub kind: DistanceType,
 }
 

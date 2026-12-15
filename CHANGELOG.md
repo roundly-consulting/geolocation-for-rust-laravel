@@ -45,3 +45,5 @@ All notable changes to `geolocation-for-rust-laravel` are documented in this fil
 - Concurrent cold lookups each read the whole `.mmdb`; the file is now opened once per version.
 - `GeolocationFake::install` dropped the providers added with `extend` before it; the fake keeps
   them now, as the PHP twin's fake inherits them.
+- The query in an event payload serialized with Rust field names (`ip_address`, `kind`); it now
+  uses the PHP twin's (`ipAddress`, `fromLatitude`, `type`).
