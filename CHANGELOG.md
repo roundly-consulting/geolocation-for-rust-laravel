@@ -8,6 +8,8 @@ All notable changes to `geolocation-for-rust-laravel` are documented in this fil
 
 ### Changed
 
+- `GeolocationFake::install` is `async`: it reads the providers added with `extend` from the API
+  it replaces.
 - `geolocation()` resolves through the toolkit's `app::resolve`: outside a running application it
   returns `NoApplication`, never a panic.
 
@@ -41,3 +43,5 @@ All notable changes to `geolocation-for-rust-laravel` are documented in this fil
 - Unpacking a MaxMind download is capped at 1 GiB + 16 MiB of output (a gzip bomb filled the disk).
 - A corrupt `.mmdb` map with tens of thousands of keys decoded in quadratic time.
 - Concurrent cold lookups each read the whole `.mmdb`; the file is now opened once per version.
+- `GeolocationFake::install` dropped the providers added with `extend` before it; the fake keeps
+  them now, as the PHP twin's fake inherits them.

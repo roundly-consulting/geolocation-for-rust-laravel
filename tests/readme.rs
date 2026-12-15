@@ -58,7 +58,7 @@ async fn the_readme_example_works(app: Application) -> laravel::Result<()> {
 
 #[laravel::test(app = create)]
 async fn the_readme_fake_works(app: Application) -> laravel::Result<()> {
-    let fake = GeolocationFake::install(&app);
+    let fake = GeolocationFake::install(&app).await;
     geolocation().await?.locate_ip("8.8.8.8").await?;
     fake.assert_located("8.8.8.8");
     Ok(())

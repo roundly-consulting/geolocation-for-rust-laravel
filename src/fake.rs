@@ -58,9 +58,19 @@ impl GeolocationFake {
         Self::default()
     }
 
-    /// Swaps a new fake into `app` in place of the manager, and returns it.
-    pub fn install(app: &laravel::Application) -> Arc<Self> {
+    /// Swaps a new fake into `app` in place of the manager, and returns it. The providers added
+    /// with [`extend`](GeolocationApi::extend) before stay registered, as the PHP twin's fake
+    /// inherits them.
+    ///
+    /// # Panics
+    ///
+    /// When the application fails to boot (see `Application::resolve`).
+    pub async fn install(app: &laravel::Application) -> Arc<Self> {
+        let current = app.resolve::<dyn GeolocationApi>().await;
         let fake = Arc::new(Self::new());
+        for (name, provider) in current.extensions() {
+            fake.registry.extend(&name, provider);
+        }
         app.swap_as(Arc::clone(&fake) as Arc<dyn GeolocationApi>);
         fake
     }
@@ -347,5 +357,9 @@ impl GeolocationApi for GeolocationFake {
 
     fn is_registered(&self, name: &str) -> bool {
         self.registry.is_registered(name)
+    }
+
+    fn extensions(&self) -> Vec<(String, Arc<dyn GeolocationProvider>)> {
+        self.registry.extensions()
     }
 }

@@ -172,7 +172,7 @@ async fn the_update_command_reports_success_and_failure(app: Application) -> lar
         .assert_error_output_contains("license_key=[redacted]");
     std::fs::remove_dir_all(directory)?;
 
-    let fake = GeolocationFake::install(&app);
+    let fake = GeolocationFake::install(&app).await;
     app.command("geolocation:db:update").await.assert_successful();
     fake.assert_database_updated(Some("GeoLite2-City"));
     Ok(())

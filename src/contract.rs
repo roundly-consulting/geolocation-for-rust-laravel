@@ -72,6 +72,13 @@ pub trait GeolocationApi: Send + Sync {
     /// Whether `name` is an added provider or an available bundled one.
     fn is_registered(&self, name: &str) -> bool;
 
+    /// The providers added with [`extend`](Self::extend), by name, so a fake swapped in for this
+    /// API keeps them.
+    #[doc(hidden)]
+    fn extensions(&self) -> Vec<(String, Arc<dyn GeolocationProvider>)> {
+        Vec::new()
+    }
+
     /// Locates `query` with the configured pipeline.
     ///
     /// # Errors

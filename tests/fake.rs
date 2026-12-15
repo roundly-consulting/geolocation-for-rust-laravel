@@ -48,7 +48,7 @@ impl GeolocationProvider for Nominatim {}
 
 #[laravel::test(app = common::create)]
 async fn the_fake_records_pinned_providers(app: Application) -> laravel::Result<()> {
-    let fake = GeolocationFake::install(&app);
+    let fake = GeolocationFake::install(&app).await;
     let api = geolocation().await?;
     api.provider("ipinfo").locate_ip("8.8.8.8").await?;
     fake.assert_provider_used("ipinfo");

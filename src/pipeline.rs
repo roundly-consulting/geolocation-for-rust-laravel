@@ -39,6 +39,16 @@ impl Registry {
         }
     }
 
+    /// Every added provider, by name.
+    pub(crate) fn extensions(&self) -> Vec<(String, Arc<dyn GeolocationProvider>)> {
+        self.extensions.read().map_or_default(|extensions| {
+            extensions
+                .iter()
+                .map(|(name, provider)| (name.clone(), Arc::clone(provider)))
+                .collect()
+        })
+    }
+
     fn extension(&self, name: &str) -> Option<Arc<dyn GeolocationProvider>> {
         self.extensions
             .read()

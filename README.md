@@ -70,7 +70,7 @@ let drive = api.distance_between(bratislava, vienna, DistanceType::Driving).awai
 Tests swap in the fake, which answers from seeded locations and records every call:
 
 ```rust
-let fake = GeolocationFake::install(&app);
+let fake = GeolocationFake::install(&app).await;
 // … run the code under test …
 fake.assert_located("8.8.8.8");
 ```

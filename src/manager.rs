@@ -78,4 +78,8 @@ impl GeolocationApi for GeolocationManager {
     fn is_registered(&self, name: &str) -> bool {
         self.registry.is_registered(name)
     }
+
+    fn extensions(&self) -> Vec<(String, Arc<dyn GeolocationProvider>)> {
+        self.registry.extensions()
+    }
 }
