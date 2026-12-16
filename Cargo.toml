@@ -28,9 +28,9 @@ features = ["sqlite"]
 
 [dependencies]
 laravel-rust = { version = "0.3", default-features = false, features = ["database"] }
-package-toolkit-for-rust-laravel = { version = "0.1", path = "../package-toolkit-for-rust-laravel", features = ["database"] }
-enums-for-rust-laravel = { version = "0.1", path = "../enums-for-rust-laravel" }
-http-client-rate-limits-for-rust-laravel = { version = "0.1", path = "../http-client-rate-limits-for-rust-laravel" }
+package-toolkit-for-rust-laravel = { version = "0.1", features = ["database"] }
+enums-for-rust-laravel = { version = "0.1" }
+http-client-rate-limits-for-rust-laravel = { version = "0.1" }
 crc32fast = "1"
 futures-util = "0.3"
 hex = "0.4"
@@ -46,7 +46,7 @@ tokio = { version = "1", features = ["time", "fs", "rt", "sync"] }
 
 [dev-dependencies]
 laravel-rust = { version = "0.3", default-features = false, features = ["database-sqlite"] }
-testing-for-rust-laravel = { version = "0.1", path = "../testing-for-rust-laravel" }
+testing-for-rust-laravel = { version = "0.1" }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "time", "fs"] }
 
 [lints.rust]
