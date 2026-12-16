@@ -6,7 +6,6 @@ use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::Path;
 
-use crc::{CRC_32_ISO_HDLC, Crc};
 use miniz_oxide::inflate::stream::{InflateState, inflate};
 use miniz_oxide::{DataFormat, MZError, MZFlush, MZStatus};
 
@@ -21,7 +20,6 @@ const TOO_LARGE: &str = "The downloaded archive unpacks to more than the largest
 pub(crate) const MAX_UNPACKED_BYTES: u64 = (1 << 30) + (16 << 20);
 
 const GZIP_MAGIC: [u8; 2] = [0x1f, 0x8b];
-const CRC32: Crc<u32> = Crc::<u32>::new(&CRC_32_ISO_HDLC);
 const BLOCK: u64 = 512;
 
 /// The most entries a tar archive may hold.
@@ -93,7 +91,7 @@ fn member(gzip: &[u8], start: usize, out: &mut impl Write, budget: &mut u64) -> 
     }
     let mut state = InflateState::new_boxed(DataFormat::Raw);
     let mut buffer = vec![0_u8; 1 << 20];
-    let mut digest = CRC32.digest();
+    let mut digest = crc32fast::Hasher::new();
     let mut size: u32 = 0;
     loop {
         let input = gzip.get(position..).ok_or(())?;
@@ -349,7 +347,7 @@ mod tests {
     fn gzip(data: &[u8]) -> Vec<u8> {
         let mut out = vec![0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 255];
         out.extend(miniz_oxide::deflate::compress_to_vec(data, 6));
-        out.extend(CRC32.checksum(data).to_le_bytes());
+        out.extend(crc32fast::hash(data).to_le_bytes());
         out.extend(u32::try_from(data.len()).unwrap().to_le_bytes());
         out
     }

@@ -29,7 +29,7 @@ fn tar_entry(name: &str, data: &[u8]) -> Vec<u8> {
 fn gzip(data: &[u8]) -> Vec<u8> {
     let mut out = vec![0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 255];
     out.extend(miniz_oxide::deflate::compress_to_vec(data, 6));
-    out.extend(crc::Crc::<u32>::new(&crc::CRC_32_ISO_HDLC).checksum(data).to_le_bytes());
+    out.extend(crc32fast::hash(data).to_le_bytes());
     out.extend(u32::try_from(data.len()).unwrap().to_le_bytes());
     out
 }

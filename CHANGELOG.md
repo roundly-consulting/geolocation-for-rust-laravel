@@ -12,6 +12,8 @@ All notable changes to `geolocation-for-rust-laravel` are documented in this fil
   it replaces.
 - `geolocation()` resolves through the toolkit's `app::resolve`: outside a running application it
   returns `NoApplication`, never a panic.
+- Builds on Laravel Rust 0.3 (`laravel-rust = "0.3"`). The gzip CRC-32 check uses `crc32fast`
+  (`crc` left Laravel Rust's tree with sqlx).
 
 ### Added
 
