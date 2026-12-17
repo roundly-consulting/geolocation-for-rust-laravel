@@ -27,7 +27,7 @@ geometry: distances, bearings, bounding boxes, polygons and a radius filter for 
 
 ## Installation
 
-Requires Rust 1.99 and Laravel Rust 0.3.
+Requires Rust 1.99 and Laravel Rust 0.4.
 
 ```bash
 cargo add geolocation-for-rust-laravel

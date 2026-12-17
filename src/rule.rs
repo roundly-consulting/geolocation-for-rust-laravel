@@ -55,39 +55,46 @@ enum Half<'a> {
 }
 
 fn extract(value: Option<&InputValue>) -> (Option<Half<'_>>, Option<Half<'_>>) {
-    match value {
-        Some(InputValue::String(text)) if text.contains(',') => {
-            let (latitude, longitude) = text.split_once(',').unwrap_or_default();
-            (
-                Some(Half::Text(php::trim(latitude).to_owned())),
-                Some(Half::Text(php::trim(longitude).to_owned())),
-            )
-        }
-        Some(InputValue::Object(_)) => {
-            let first = |keys: &[&str]| {
-                keys.iter()
-                    .find_map(|key| value.and_then(|value| value.get(key)).filter(|found| !found.is_null()))
-                    .map(Half::Value)
-            };
-            (
-                first(&["latitude", "lat", "0"]),
-                first(&["longitude", "lng", "lon", "1"]),
-            )
-        }
-        Some(InputValue::Array(items)) => {
-            let at = |index: usize| items.get(index).filter(|found| !found.is_null()).map(Half::Value);
-            (at(0), at(1))
-        }
-        _ => (None, None),
+    let Some(input) = value else {
+        return (None, None);
+    };
+    if let Some(text) = input.as_str() {
+        let Some((latitude, longitude)) = text.split_once(',') else {
+            return (None, None);
+        };
+        return (
+            Some(Half::Text(php::trim(latitude).to_owned())),
+            Some(Half::Text(php::trim(longitude).to_owned())),
+        );
     }
+    if input.is_object() {
+        let first = |keys: &[&str]| {
+            keys.iter()
+                .find_map(|key| input.get(key).filter(|found| !found.is_null()))
+                .map(Half::Value)
+        };
+        return (
+            first(&["latitude", "lat", "0"]),
+            first(&["longitude", "lng", "lon", "1"]),
+        );
+    }
+    if let Some(items) = input.as_array() {
+        let at = |index: usize| items.get(index).filter(|found| !found.is_null()).map(Half::Value);
+        return (at(0), at(1));
+    }
+    (None, None)
 }
 
 /// `is_numeric($half) ? (float) $half : null`.
 fn number(half: &Half<'_>) -> Option<f64> {
     let text = match half {
-        Half::Text(text) | Half::Value(InputValue::String(text)) => text.as_str(),
-        Half::Value(InputValue::Number(number)) => return number.as_f64(),
-        Half::Value(_) => return None,
+        Half::Text(text) => text.as_str(),
+        Half::Value(value) => {
+            if let Some(number) = value.as_number() {
+                return number.as_f64();
+            }
+            value.as_str()?
+        }
     };
     php::is_numeric_str(text).then(|| php::float_cast_str(text))
 }
